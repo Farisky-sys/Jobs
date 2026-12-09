@@ -243,7 +243,7 @@ footer b{color:var(--ink)}
     </details>
   </section>
   <main>
-    <div class="section-head"><div class="eyebrow">Opportunities</div><h2>Current vacancies</h2><p class="section-sub">Filter listings by employment type and location to find a suitable role.</p></div>
+    <div class="section-head"><div class="eyebrow">Opportunities</div><h2>Current vacancies</h2><p class="section-sub">Filter listings by employment type, location and rank to find a suitable role.</p></div>
     <div class="filters"><span class="filter-caption">Filter vacancies</span><div id="top"></div></div>
     <div id="list" aria-live="polite"><p class="empty">Loading vacancies...</p></div>
   </main>
@@ -258,10 +258,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const TY={full:["Full-time","#1f4fd8"],relief:["Relief","#0b7d6e"],adhoc:["Ad hoc","#b45309"],event:["Event","#7c3aed"]};
 const AR=["North","South","East","West","Central","Islandwide"];
+const RK=[["SS","SS / WSS · Security Supervisor"],["SSO","SSO / WSSO · Senior Security Officer"],["SO","SO / WSO · Security Officer"]];
 const SAMPLE=[["Women Security Officer (WSO) x1", "51 Cuppage Road, S229469", "Central", "Day shift, 8am to 8pm"], ["Senior Security Officer (SSO) x1", "Eclipse, 1 Fusionopolis View, S138577", "West", "Day shift, 8am to 8pm"], ["Security Officer (SO) x1", "Eclipse, 1 Fusionopolis View, S138577", "West", "Day shift, 8am to 8pm"], ["Security Officer (SO) x1", "Eclipse, 1 Fusionopolis View, S138577", "West", "Night shift, 8pm to 8am"], ["Security Officer (SO) x1", "DODID Data Centre, 71 Tagore Lane, S787496", "North", "Day shift, 8am to 8pm"], ["Security Officer (SO) x1", "3M Tuas Plant, 2 Tuas Link 4, S637321", "West", "Day shift, 8am to 8pm"], ["Security Officer (SO) x1", "Avenue South Residence, Silat Avenue", "South", "Night shift, 8pm to 8am"], ["Security Supervisor (SS) x1", "Leonie Gardens, 23 Leonie Hill, S239224", "Central", "Day shift, 8am to 8pm"], ["Senior Security Officer (SSO) x1", "Leonie Gardens, 23 Leonie Hill, S239224", "Central", "Day shift, 8am to 8pm"]].map(([title,site,area,shift])=>({title,site,area,shift,type:"full",date:"",showPay:false,pay:"",unit:"per month",showBy:true,by:"Feroz, Operations Executive",phone:"81105153",wa:true,email:""}));
 const today=new Date().toLocaleDateString("en-CA");
 const fmt=d=>new Date(d+"T00:00").toLocaleDateString("en-SG",{weekday:"short",day:"numeric",month:"short"});
-let jobs=[],ft="all",fa="all",note="",stamp="";
+let jobs=[],ft="all",fa="all",fr="all",note="",stamp="";
 function parseCSV(t){const rows=[];let r=[],c="",q=false;
 for(let i=0;i<t.length;i++){const ch=t[i];
 if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
@@ -284,16 +285,20 @@ return rows.slice(1).map(r=>{const o={};h.forEach((k,i)=>o[k]=String(r[i]||"").t
 .map(o=>{const amt=parseFloat(String(o.salary).replace(/[^0-9.]/g,""));
 return {title:o.title,type:typeOf(o.type),area:AR.find(a=>a.toLowerCase()===String(o.area).toLowerCase())||o.area||"Islandwide",site:o.site,date:toDate(o.date),shift:o.shift,showPay:yes(o.show_salary)&&amt>0,pay:amt>0?String(amt):"",unit:o.salary_unit||"per month",showBy:yes(o.show_contact)&&!!o.contact,by:o.contact,phone:o.phone,wa:yes(o.whatsapp_only),email:o.email}})}
 const clean=t=>String(t||"").replace(/\s*x\s*\d+\s*$/i,"").trim();
+const rankOf=t=>{const s=clean(t),code=/\bW?(SSO|SS|SO)\b/i.exec(s);
+if(code)return code[1].toUpperCase();
+if(/\bsenior\s+security\s+supervisor\b/i.test(s))return "";
+return /\bsenior\s+security\s+officer\b/i.test(s)?"SSO":/\bsecurity\s+supervisor\b/i.test(s)?"SS":/\bsecurity\s+officer\b/i.test(s)?"SO":""};
 const vac=t=>{const m=/x\s*(\d+)\s*$/i.exec(String(t||""));return m?parseInt(m[1],10):1};
 const shiftOf=s=>/night|8pm to 8am/i.test(s||"")?"Night":/day|8am to 8pm/i.test(s||"")?"Day":"";
 function card(p){const labels=p.type==="both"?["Full-time","Relief"]:[(TY[p.type]||TY.full)[0]],d=(p.phone||"").replace(/\D/g,""),n=d.length===8?"65"+d:d,bt=clean(p.title),cd=(/\(([A-Za-z]{2,4})\)/.exec(bt)||[])[1]||"",name=bt.replace(/\s*\([A-Za-z]{2,4}\)\s*/," ").trim(),short=/^(SSO|SS|SO)$/i.test(cd)?cd.toUpperCase()+" / W"+cd.toUpperCase():cd.toUpperCase(),t=name+(short?" ("+short+")":""),k=shiftOf(p.shift),v=vac(p.title),where=[p.site,p.area].filter(Boolean).join(", "),
 wm=encodeURIComponent("Hi, I would like to apply for this vacancy:\n"+t+"\n"+where+(p.shift?"\n"+p.shift:"")+(p.type==="both"?"\nWork type: Full-time or Relief (please specify preference)":"")+"\n\nMy name: ");
 const row=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
 return `<article class="job"><div class="tags">${labels.map(label=>`<span class="tag">${label}</span>`).join("")}${k?`<span class="tag s-${k.toLowerCase()}">${k} shift</span>`:""}<span class="tag">${v} vacanc${v===1?"y":"ies"}</span></div><h3>${esc(name)}</h3>${short?`<p class="short">${esc(short)}</p>`:""}<dl class="rows">${row("Site",esc(where||"To be advised"))}${row("Shift",esc((p.date?fmt(p.date)+", ":"")+(p.shift||"To be advised")))}${row("Salary",p.showPay?"$"+Number(p.pay).toLocaleString("en-SG")+(/^2\s*[x×]\s*per\s+month$/i.test(p.unit.trim())?"<br>":" ")+esc(p.unit):"To be disclosed")}${row("Contact person",p.showBy&&p.by?esc(p.by):"Not shown")}</dl>${n&&p.wa?'<p class="nocall">DO NOT CALL. WhatsApp text only.</p>':""}<div class="acts">${n?`<a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${wm}">Apply on WhatsApp</a>`:""}${n&&!p.wa?`<a class="btn call" href="tel:+${n}">Call</a>`:""}${p.email?`<a class="btn ghost" href="mailto:${esc(p.email)}?subject=${encodeURIComponent("Application: "+t+", "+(p.site||""))}">Email</a>`:""}</div></article>`}
-function render(){const live=jobs.filter(p=>!p.date||p.date>=today),L=live.filter(p=>(ft==="all"||p.type===ft||(p.type==="both"&&(ft==="full"||ft==="relief")))&&(fa==="all"||p.area===fa));
+function render(){const live=jobs.filter(p=>!p.date||p.date>=today),L=live.filter(p=>(ft==="all"||p.type===ft||(p.type==="both"&&(ft==="full"||ft==="relief")))&&(fa==="all"||p.area===fa)&&(fr==="all"||rankOf(p.title)===fr));
 $("count").textContent=live.length;
-$("top").innerHTML=(note?`<div class="note">${esc(note)}</div>`:"")+`<div class="chips">${[["all","All"]].concat(Object.entries(TY).map(([k,v])=>[k,v[0]])).map(([k,l])=>`<button class="chip${ft===k?" on":""}" data-ft="${k}">${l}</button>`).join("")}</div><select id="fa" aria-label="Area"><option value="all">All areas</option>${AR.map(a=>`<option${fa===a?" selected":""}>${a}</option>`).join("")}</select>`;
-$("list").innerHTML=L.length?L.map(card).join(""):'<p class="empty">No vacancies match. Try another type or area.</p>';
+$("top").innerHTML=(note?`<div class="note">${esc(note)}</div>`:"")+`<div class="chips">${[["all","All"]].concat(Object.entries(TY).map(([k,v])=>[k,v[0]])).map(([k,l])=>`<button class="chip${ft===k?" on":""}" data-ft="${k}">${l}</button>`).join("")}</div><select id="fa" aria-label="Area"><option value="all">All areas</option>${AR.map(a=>`<option${fa===a?" selected":""}>${a}</option>`).join("")}</select><select id="fr" aria-label="Rank"><option value="all">All ranks</option>${RK.map(([code,label])=>`<option value="${code}"${fr===code?" selected":""}>${label}</option>`).join("")}</select>`;
+$("list").innerHTML=L.length?L.map(card).join(""):'<p class="empty">No vacancies match. Try another work type, area or rank.</p>';
 $("stamp").innerHTML=stamp?`Updated ${esc(stamp)}. <button class="link" id="rf">Refresh</button>`:"";
 const rf=$("rf");if(rf)rf.onclick=()=>load(false)}
 async function load(silent){const el=$("list");
@@ -304,7 +309,7 @@ const t=await r.text();if(/^\s*</.test(t))throw new Error("not csv");
 jobs=toJobs(parseCSV(t));note="";stamp=new Date().toLocaleTimeString("en-SG",{hour:"numeric",minute:"2-digit"});render()}
 catch(e){if(silent)return;el.innerHTML='<p class="empty">Could not load the vacancies. Check your connection and try again.</p><p class="empty"><button class="btn" id="retry">Try again</button></p>';$("retry").onclick=()=>load(false)}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ft]");if(t){ft=t.dataset.ft;render()}});
-document.addEventListener("change",e=>{if(e.target.id==="fa"){fa=e.target.value;render()}});
+document.addEventListener("change",e=>{const id=e.target.id;if(id==="fa")fa=e.target.value;else if(id==="fr")fr=e.target.value;else return;render();$(id).focus()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&SHEET_URL.indexOf("PASTE_")<0)load(true)});
 load(false);
 </script>
